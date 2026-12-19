@@ -1,0 +1,1786 @@
+<!DOCTYPE html>
+<html lang="si-LK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hansani Stores POS</title>
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #f4f6f9; color: #202938; }
+.layout { display: flex; min-height: 100vh; }
+.sidebar { width: 220px; background: #172033; color: white; padding: 22px 14px; flex-shrink: 0; }
+.brand { font-size: 21px; font-weight: bold; padding: 0 10px 25px; }
+.nav-btn { width: 100%; display: block; padding: 13px; margin-bottom: 6px; color: #cbd5e1; background: transparent; border: 0; border-radius: 7px; text-align: left; font-size: 15px; cursor: pointer; }
+.nav-btn:hover, .nav-btn.active { background: #2c3b58; color: white; }
+.main { flex: 1; min-width: 0; padding: 25px; }
+.topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+.topbar h1 { font-size: 25px; }
+.status { color: #15803d; font-size: 13px; }
+.page { display: none; }
+.page.active { display: block; }
+.panel, .card { background: white; border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px #00000008; }
+.panel h2 { font-size: 19px; margin-bottom: 17px; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(150px, 1fr)); gap: 15px; }
+.card p { color: #64748b; font-size: 14px; margin-bottom: 10px; }
+.card h2 { font-size: 26px; }
+.form-grid { display: grid; grid-template-columns: repeat(3, minmax(140px, 1fr)); gap: 14px; }
+.field label { display: block; font-size: 13px; color: #475569; margin-bottom: 7px; }
+.field input, .field select, .search, .payment-input { width: 100%; padding: 11px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; outline: none; }
+.field input:focus, .search:focus, .payment-input:focus { border-color: #2563eb; box-shadow: 0 0 0 2px #2563eb20; }
+.btn { padding: 10px 16px; border: 0; border-radius: 6px; cursor: pointer; font-size: 14px; }
+.btn:disabled { opacity: .6; cursor: not-allowed; }
+.primary { background: #2563eb; color: white; }
+.secondary { background: #e2e8f0; color: #1e293b; }
+.danger { background: #fee2e2; color: #b91c1c; }
+.success { background: #dcfce7; color: #166534; }
+.actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.search { max-width: 380px; margin-bottom: 14px; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 650px; }
+th, td { padding: 12px 9px; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 13px; }
+th { background: #f8fafc; color: #475569; }
+.low-stock { color: #dc2626; font-weight: bold; }
+.small-btn { border: 0; border-radius: 5px; padding: 7px 9px; cursor: pointer; font-size: 12px; margin: 2px; }
+.message { margin-top: 12px; font-size: 13px; }
+.message.error { color: #dc2626; }
+.message.ok { color: #15803d; }
+.pos-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 18px; align-items: start; }
+.scan-input { width: 100%; padding: 15px; border: 2px solid #2563eb; border-radius: 7px; font-size: 17px; margin-bottom: 12px; }
+.product-results { max-height: 240px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 7px; }
+.result-item { width: 100%; background: white; border: 0; border-bottom: 1px solid #e2e8f0; padding: 12px; text-align: left; cursor: pointer; }
+.result-item:hover { background: #eff6ff; }
+.cart-table { min-width: 420px; }
+.total-line { display: flex; justify-content: space-between; padding: 9px 0; font-size: 15px; }
+.grand-total { font-size: 23px; font-weight: bold; border-top: 1px solid #e2e8f0; margin-top: 8px; padding-top: 15px; }
+.payment-section { margin-top: 15px; }
+.payment-section label { display: block; font-size: 13px; margin: 12px 0 6px; color: #475569; }
+.checkout-btn { width: 100%; padding: 15px; margin-top: 17px; font-size: 16px; }
+.store-info { line-height: 1.9; color: #475569; }
+.qty-input { width: 85px; padding: 7px; border: 1px solid #cbd5e1; border-radius: 5px; }
+
+/* Receipt preview */
+.receipt-modal { display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, .72); align-items: center; justify-content: center; padding: 18px; }
+.receipt-modal.open { display: flex; }
+.receipt-dialog { width: min(100%, 430px); max-height: 95vh; overflow: auto; background: #e5e7eb; border-radius: 10px; padding: 16px; }
+.receipt-actions { display: flex; gap: 8px; margin-bottom: 12px; }
+.receipt-actions .btn { flex: 1; }
+.receipt-paper {
+    --receipt-content-width: 72mm;
+    width: var(--receipt-content-width);
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 3mm 2mm;
+    background: #fff;
+    color: #000;
+    font-family: "Nirmala UI", "Iskoola Pota", Arial, sans-serif;
+    font-size: 11px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.receipt-paper h2, .receipt-paper p { text-align: center; margin: 4px 0; }
+.receipt-paper table { width: 100%; min-width: 0; border-collapse: collapse; margin: 8px 0; table-layout: fixed; }
+.receipt-paper th, .receipt-paper td { padding: 4px 1px; border-bottom: 1px dashed #999; color: #000; font-size: 10px; text-align: left; overflow-wrap: anywhere; }
+.receipt-paper th:nth-child(1), .receipt-paper td:nth-child(1) { width: 45%; }
+.receipt-paper th:nth-child(2), .receipt-paper td:nth-child(2) { width: 20%; text-align: center; }
+.receipt-paper th:nth-child(3), .receipt-paper td:nth-child(3) { width: 35%; text-align: right; }
+.receipt-paper .receipt-line { display: flex; justify-content: space-between; gap: 5px; margin: 5px 0; }
+.receipt-paper .receipt-total { font-size: 14px; font-weight: bold; }
+.receipt-paper .receipt-center { text-align: center; }
+
+@media print {
+    @page { size: 80mm auto; margin: 0; }
+    html, body {
+        display: block !important;
+        width: 80mm !important;
+        min-width: 80mm !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        background: #fff !important;
+    }
+    body * { visibility: hidden !important; }
+    .layout { display: none !important; }
+    #receiptModal, #receiptModal * { visibility: visible !important; }
+    #receiptModal {
+        display: block !important;
+        position: static !important;
+        inset: auto !important;
+        width: 80mm !important;
+        height: auto !important;
+        min-height: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        background: #fff !important;
+    }
+    .receipt-dialog {
+        display: block !important;
+        position: static !important;
+        width: 80mm !important;
+        max-width: none !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: #fff !important;
+    }
+    .receipt-actions { display: none !important; }
+    .receipt-paper {
+        display: block !important;
+        width: 72mm !important;
+        max-width: none !important;
+        height: auto !important;
+        margin: 0 auto !important;
+        padding: 2mm !important;
+        overflow: visible !important;
+        box-shadow: none !important;
+        break-inside: auto !important;
+        page-break-inside: auto !important;
+    }
+}
+@media(max-width: 900px) { .pos-grid { grid-template-columns: 1fr; } }
+@media(max-width: 750px) {
+    .layout { flex-direction: column; }
+    .sidebar { width: 100%; padding: 14px; }
+    .brand { padding-bottom: 12px; }
+    .nav-btn { display: inline-block; width: auto; margin: 3px; }
+    .main { padding: 14px; }
+    .cards, .form-grid { grid-template-columns: 1fr; }
+}
+
+
+/* ===== MODERN UI DESIGN ===== */
+
+:root {
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --background: #f1f5f9;
+    --surface: #ffffff;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --sidebar: #111827;
+}
+
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: var(--background);
+    color: var(--text);
+}
+
+/* Sidebar */
+.sidebar {
+    background: var(--sidebar);
+    padding: 26px 14px;
+}
+
+.brand {
+    font-size: 22px;
+    letter-spacing: -0.5px;
+}
+
+.nav-btn {
+    padding: 13px 14px;
+    border-radius: 9px;
+    transition: background .2s, color .2s;
+}
+
+.nav-btn:hover {
+    background: #263449;
+}
+
+.nav-btn.active {
+    background: var(--primary);
+    color: white;
+}
+
+/* Main area */
+.main {
+    padding: 30px;
+}
+
+.topbar {
+    margin-bottom: 28px;
+}
+
+.topbar h1 {
+    font-size: 27px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+}
+
+/* Panels and cards */
+.panel,
+.card {
+    border: 1px solid #edf0f5;
+    border-radius: 14px;
+    padding: 22px;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, .035);
+}
+
+.panel h2 {
+    font-size: 19px;
+    font-weight: 650;
+}
+
+/* Inputs */
+.field input,
+.field select,
+.search,
+.payment-input {
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 12px;
+    transition: .2s;
+}
+
+.field input:focus,
+.field select:focus,
+.search:focus,
+.payment-input:focus,
+.scan-input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px #2563eb18;
+}
+
+/* Buttons */
+.btn {
+    border-radius: 8px;
+    font-weight: 600;
+    transition: .2s;
+}
+
+.primary {
+    background: var(--primary);
+}
+
+.primary:hover {
+    background: var(--primary-hover);
+}
+
+.secondary,
+.danger,
+.success {
+    border-radius: 8px;
+}
+
+/* Tables */
+th {
+    background: #f8fafc;
+    font-weight: 600;
+    padding: 14px 10px;
+}
+
+td {
+    padding: 14px 10px;
+}
+
+tbody tr:hover {
+    background: #f8fafc;
+}
+
+/* POS */
+.pos-grid {
+    gap: 20px;
+}
+
+.scan-input {
+    border-radius: 10px;
+    background: #fff;
+}
+
+.product-results {
+    border-radius: 10px;
+}
+
+.result-item {
+    transition: background .15s;
+}
+
+/* Dashboard cards */
+.cards {
+    gap: 18px;
+}
+
+.card h2 {
+    font-size: 27px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+/* Mobile */
+@media(max-width: 750px) {
+    .main {
+        padding: 16px;
+    }
+
+    .topbar h1 {
+        font-size: 22px;
+    }
+
+    .sidebar {
+        padding: 15px;
+    }
+}
+
+/* ===== DASHBOARD CARD IMPROVEMENTS ===== */
+
+.card {
+    position: relative;
+    overflow: hidden;
+    transition: transform .2s, box-shadow .2s;
+}
+
+.card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, .08);
+}
+
+.card p {
+    font-size: 14px;
+    font-weight: 500;
+    color: #64748b;
+}
+
+.card h2 {
+    margin-top: 8px;
+    font-size: 28px;
+    font-weight: 700;
+    color: #172033;
+}
+
+/* ===== BUTTON IMPROVEMENTS ===== */
+
+.btn,
+.small-btn,
+.checkout-btn {
+    font-weight: 600;
+    transition: all .2s ease;
+}
+
+.btn:hover,
+.small-btn:hover,
+.checkout-btn:hover {
+    transform: translateY(-1px);
+    filter: brightness(.95);
+}
+
+.btn:active,
+.small-btn:active,
+.checkout-btn:active {
+    transform: scale(.98);
+}
+
+.primary {
+    box-shadow: 0 2px 5px rgba(37, 99, 235, .15);
+}
+
+.checkout-btn {
+    border-radius: 10px;
+    font-weight: 700;
+}
+
+/* ===== SIDEBAR NAVIGATION ===== */
+
+.nav-btn {
+    position: relative;
+    padding: 14px 16px;
+    margin-bottom: 7px;
+    border-radius: 9px;
+    font-weight: 500;
+    transition: all .2s ease;
+}
+
+.nav-btn:hover {
+    background: #263449;
+    color: #ffffff;
+    transform: translateX(3px);
+}
+
+.nav-btn.active {
+    background: #2563eb;
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 3px 8px rgba(37, 99, 235, .2);
+}
+
+.nav-btn.active:hover {
+    background: #1d4ed8;
+}
+
+/* ===== INPUT FIELD IMPROVEMENTS ===== */
+
+input,
+select,
+textarea {
+    font-family: inherit;
+    color: #1e293b;
+    transition: border-color .2s, box-shadow .2s;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+    border-color: #94a3b8;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: #94a3b8;
+}
+/* ===== TABLE DESIGN ===== */
+
+.table-wrap {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow-x: auto;
+    background: #ffffff;
+}
+
+table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+th {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+td {
+    color: #475569;
+}
+
+tbody tr {
+    transition: background .15s ease;
+}
+
+tbody tr:hover {
+    background: #eff6ff;
+}
+
+tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* ===== DASHBOARD CARD ACCENTS ===== */
+
+/* ===== DASHBOARD OUTLINES ===== */
+
+/* Dashboard Cards */
+#dashboard .card {
+    border: 2px solid #000000;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 3px 12px rgba(30, 64, 175, .08);
+}
+
+#dashboard .card:hover {
+    border-color: #000000;
+    box-shadow: 0 8px 20px rgba(30, 64, 175, .14);
+}
+
+/* Shop Information Panel */
+#dashboard .panel {
+    border: 2px solid #000000;
+    border-radius: 14px;
+    box-shadow: 0 3px 12px rgba(30, 64, 175, .08);
+}
+
+/* ===== DASHBOARD CARD SPACING ===== */
+
+#dashboard .card {
+    min-height: 115px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 24px;
+}
+
+#dashboard .card p {
+    margin-bottom: 12px;
+    font-size: 14px;
+    letter-spacing: .2px;
+}
+
+#dashboard .card h2 {
+    font-size: 30px;
+    line-height: 1.3;
+    margin: 0;
+}
+
+</style>
+</head>
+
+<body>
+<div class="layout">
+<aside class="sidebar">
+    <div class="brand">Hansani Stores</div>
+    <button class="nav-btn active" data-page="dashboard">උපකරණ පුවරුව</button>
+    <button class="nav-btn" data-page="sales">විකුණුම්</button>
+    <button class="nav-btn" data-page="products">භාණ්ඩ</button>
+    <button class="nav-btn" data-page="expenses">වියදම්</button>
+    <button class="nav-btn" data-page="history">බිල්පත් ඉතිහාසය</button>
+    <button class="nav-btn" data-page="reports">වාර්තා</button>
+    <button class="nav-btn" data-page="settings">සැකසුම්</button>
+</aside>
+
+<main class="main">
+<div class="topbar">
+    <h1 id="pageTitle">උපකරණ පුවරුව</h1>
+    <span class="status" id="serverStatus">සම්බන්ධ වෙමින්...</span>
+</div>
+
+<section class="page active" id="dashboard">
+    <div class="cards">
+        <div class="card"><p>මුළු භාණ්ඩ ගණන</p><h2 id="totalProducts">0</h2></div>
+        <div class="card"><p>තොග අඩු භාණ්ඩ</p><h2 id="lowStockCount">0</h2></div>
+        <div class="card"><p>අද විකුණුම්</p><h2 id="todaySales">Rs. 0.00</h2></div>
+    </div>
+    <div class="cards">
+        <div class="card"><p>අද ලාභය</p><h2 id="todayProfit">Rs. 0.00</h2></div>
+        <div class="card"><p>අද ගනුදෙනු ගණන</p><h2 id="todayTransactions">0</h2></div>
+    </div>
+    <div class="panel">
+        <h2>වෙළඳසැලේ තොරතුරු</h2>
+        <div class="store-info"><strong>Hansani Stores</strong><br>Thumbakarawilagama, Dambulla<br>0751150234</div>
+    </div>
+</section>
+
+<section class="page" id="sales">
+<div class="pos-grid">
+    <div>
+        <div class="panel">
+            <h2>භාණ්ඩ සොයන්න</h2>
+            <input id="scanInput" class="scan-input" placeholder="Barcode එක Scan කරන්න හෝ භාණ්ඩයේ නම ඇතුළත් කරන්න..." autocomplete="off">
+            <div id="productResults" class="product-results">
+                <div style="padding:12px;color:#64748b">Barcode එක Scan කරන්න හෝ භාණ්ඩයක් සොයන්න.</div>
+            </div>
+        </div>
+        <div class="panel">
+            <h2>වත්මන් බිල්පත</h2>
+            <div class="table-wrap">
+                <table class="cart-table">
+                    <thead><tr><th>භාණ්ඩය</th><th>මිල</th><th>ප්‍රමාණය</th><th>එකතුව</th><th></th></tr></thead>
+                    <tbody id="cartTable"><tr><td colspan="5">භාණ්ඩ එකතු කර නැත.</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2>ගෙවීම්</h2>
+        <div class="total-line"><span>උප එකතුව</span><strong id="subtotal">Rs. 0.00</strong></div>
+        <div class="field payment-section">
+            <label>වට්ටම (රු.)</label>
+            <input id="discount" class="payment-input" type="number" min="0" step="0.01" value="0">
+        </div>
+        <div class="total-line"><span>වට්ටම</span><strong id="discountDisplay">Rs. 0.00</strong></div>
+        <div class="total-line grand-total"><span>මුළු එකතුව</span><strong id="grandTotal">Rs. 0.00</strong></div>
+        <div class="payment-section">
+            <label>ගෙවීමේ ක්‍රමය</label>
+            <select id="paymentMethod" class="payment-input">
+                <option value="cash">මුදල්</option>
+                <option value="card">කාඩ්පත</option>
+                <option value="other">වෙනත්</option>
+            </select>
+            <label>ගෙවූ මුදල (රු.)</label>
+            <input id="paidAmount" class="payment-input" type="number" min="0" step="0.01" value="0">
+            <div class="total-line" style="margin-top:12px"><span>ඉතිරි මුදල</span><strong id="changeAmount">Rs. 0.00</strong></div>
+        </div>
+        <button class="btn primary checkout-btn" id="completeSale">විකිණීම අවසන් කරන්න</button>
+        <button class="btn secondary checkout-btn" id="clearCart">බිල්පත හිස් කරන්න</button>
+        <div class="message" id="saleMessage"></div>
+    </div>
+</div>
+</section>
+
+<section class="page" id="products">
+    <div class="panel">
+        <h2 id="formTitle">අලුත් භාණ්ඩයක් එක් කරන්න</h2>
+        <form id="productForm">
+            <div class="form-grid">
+                <div class="field"><label>භාණ්ඩයේ නම *</label><input id="name" required></div>
+                <div class="field"><label>Barcode අංකය</label><input id="barcode"></div>
+                <div class="field"><label>ගැනුම් මිල (රු.)</label><input id="cost_price" type="number" min="0" step="0.01" required value="0"></div>
+                <div class="field"><label>විකුණුම් මිල (රු.)</label><input id="selling_price" type="number" min="0" step="0.01" required value="0"></div>
+                <div class="field"><label>ආරම්භක තොගය</label><input id="stock" type="number" min="0" step="0.001" required value="0"></div>
+                <div class="field"><label>අවම තොග සීමාව</label><input id="low_stock_limit" type="number" min="0" step="0.001" required value="5"></div>
+            </div>
+            <div class="actions">
+                <button class="btn primary" type="submit" id="saveBtn">භාණ්ඩය එක් කරන්න</button>
+                <button class="btn secondary" type="button" id="cancelEditBtn" hidden>සංස්කරණය අවලංගු කරන්න</button>
+            </div>
+            <div class="message" id="formMessage"></div>
+        </form>
+    </div>
+    <div class="panel">
+        <h2>භාණ්ඩ ලැයිස්තුව</h2>
+        <input class="search" id="searchInput" placeholder="නම හෝ Barcode අංකය සොයන්න...">
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>අංකය</th><th>භාණ්ඩය</th><th>Barcode අංකය</th><th>ගැනුම් මිල</th><th>විකුණුම් මිල</th><th>තොගය</th><th>ක්‍රියා</th></tr></thead>
+                <tbody id="productTable"><tr><td colspan="7">පූරණය වෙමින්...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</section>
+<section class="page" id="history">
+    <div class="panel">
+        <h2>පරණ බිල්පත්</h2>
+        <input
+            class="search"
+            id="invoiceSearch"
+            placeholder="Invoice Number එක ඇතුළත් කරන්න..."
+        >
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Invoice Number</th>
+                        <th>දිනය</th>
+                        <th>මුළු එකතුව</th>
+                        <th>ගෙවීමේ ක්‍රමය</th>
+                        <th>ක්‍රියා</th>
+                    </tr>
+                </thead>
+                <tbody id="salesHistoryTable">
+                    <tr><td colspan="5">පූරණය වෙමින්...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+<section class="page" id="stock"><div class="panel"><h2>තොග කළමනාකරණය</h2><p>තොගය වෙනස් කිරීමට භාණ්ඩ පිටුවේ තොග බොත්තම භාවිතා කරන්න.</p></div></section>
+<section class="page" id="expenses">
+
+    <div class="panel">
+        <h2>වියදමක් එකතු කරන්න</h2>
+
+        <form id="expenseForm">
+
+            <div class="field">
+                <label>වියදමේ විස්තරය</label>
+                <input
+                    type="text"
+                    id="expenseDescription"
+                    placeholder="උදා: ප්‍රවාහන වියදම්"
+                    required
+                >
+            </div>
+
+            <div class="field">
+                <label>මුදල (රු.)</label>
+                <input
+                    type="number"
+                    id="expenseAmount"
+                    min="0.01"
+                    step="0.01"
+                    placeholder="0.00"
+                    required
+                >
+            </div>
+
+            <button type="submit" class="btn">
+                වියදම එකතු කරන්න
+            </button>
+
+        </form>
+    </div>
+
+    <div class="panel">
+        <h2>වියදම් ලැයිස්තුව</h2>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>විස්තරය</th>
+                        <th>මුදල</th>
+                        <th>දිනය</th>
+                        <th>ක්‍රියාව</th>
+                    </tr>
+                </thead>
+
+                <tbody id="expensesTable">
+                    <tr>
+                        <td colspan="4">වියදම් ලබාගනිමින්...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</section>
+
+<section class="page" id="reports">
+
+    <div class="panel">
+        <h2>වාර්තා</h2>
+
+        <div class="form-group">
+            <label>කාලසීමාව</label>
+            <select id="reportPeriod">
+                <option value="today">අද</option>
+                <option value="yesterday">ඊයේ</option>
+                <option value="thisWeek">මේ සතියේ</option>
+                <option value="thisMonth" selected>මේ මාසයේ</option>
+                <option value="lastMonth">ගිය මාසයේ</option>
+                <option value="custom">වෙනත් දිනයක්</option>
+            </select>
+        </div>
+
+        <div id="customDateRange" style="display:none;">
+            <label>ආරම්භක දිනය</label>
+            <input type="date" id="reportStartDate">
+
+            <label>අවසන් දිනය</label>
+            <input type="date" id="reportEndDate">
+
+            <button type="button" id="applyReportDates">
+                බලන්න
+            </button>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+
+        <div class="stat-card">
+            <h3>මුළු විකුණුම්</h3>
+            <p id="reportSales">රු. 0.00</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>ශුද්ධ ලාභය</h3>
+            <p id="reportProfit">රු. 0.00</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>මුළු වියදම්</h3>
+            <p id="reportExpenses">රු. 0.00</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>බිල්පත් ගණන</h3>
+            <p id="reportTransactions">0</p>
+        </div>
+
+    </div>
+
+</section>
+
+
+<section class="page" id="settings">
+
+    <div class="panel">
+        <h2>වෙළඳසැලේ විස්තර</h2>
+
+        <form id="settingsForm">
+
+            <div class="form-group">
+                <label>වෙළඳසැලේ නම</label>
+                <input type="text" id="shopName">
+            </div>
+
+            <div class="form-group">
+                <label>ලිපිනය</label>
+                <input type="text" id="shopAddress">
+            </div>
+
+            <div class="form-group">
+                <label>දුරකථන අංකය</label>
+                <input type="text" id="shopPhone">
+            </div>
+
+            <button type="submit">වෙනස්කම් Save කරන්න</button>
+
+        </form>
+    </div>
+
+</section>
+
+</main>
+</div>
+
+<div class="receipt-modal" id="receiptModal" aria-hidden="true">
+    <div class="receipt-dialog">
+        <div class="receipt-actions">
+            <button class="btn primary" id="printReceiptBtn" type="button">මුද්‍රණය කරන්න (Enter)</button>
+            <button class="btn secondary" id="closeReceiptBtn" type="button">වසන්න (Esc)</button>
+        </div>
+        <div class="receipt-paper" id="receiptPaper"></div>
+    </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let products = [];
+let cart = [];
+let editingProductId = null;
+let saleInProgress = false;
+let printInProgress = false;
+let currentSaleSnapshot = null;
+let salesHistory = [];
+
+function money(value) {
+    return "Rs. " + Number(value || 0).toFixed(2);
+}
+
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+}
+
+async function api(url, options = {}) {
+    const response = await fetch(url, {
+        ...options,
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "ඉල්ලීම සාර්ථක නොවීය.");
+    return data;
+}
+
+/* Focus කිරීමේදී numeric value එක සම්පූර්ණයෙන් select වේ.
+   එවිට 1 වෙනුවට 2 ටයිප් කළොත් 12 නොව 2 ලැබේ. */
+function focusAndSelect(element) {
+    if (!element) return;
+    element.focus();
+    if (typeof element.select === "function") element.select();
+}
+
+function focusQuantity(productId) {
+    requestAnimationFrame(() => {
+        const input = document.querySelector(`[data-quantity="${productId}"]`);
+        focusAndSelect(input);
+    });
+}
+
+// Navigation
+document.querySelectorAll(".nav-btn").forEach(button => {
+    button.addEventListener("click", () => {
+        document.querySelectorAll(".nav-btn").forEach(btn => btn.classList.remove("active"));
+        document.querySelectorAll(".page").forEach(page => page.classList.remove("active"));
+        button.classList.add("active");
+        $(button.dataset.page).classList.add("active");
+        $("pageTitle").textContent = button.textContent.trim();
+        if (button.dataset.page === "sales") focusAndSelect($("scanInput"));
+
+if (button.dataset.page === "history") {
+    $("invoiceSearch").value = "";
+    loadSalesHistory();
+}
+if (button.dataset.page=== "expenses") {
+    loadExpenses();
+}
+if (button.dataset.page === "reports") {
+    $("reportPeriod").value = "thisMonth";
+    $("customDateRange").style.display = "none";
+
+    const range = getReportDateRange("thisMonth");
+
+    updateReports(range.startDate, range.endDate);
+}
+if (button.dataset.page === "settings") {
+    loadSettings();
+}
+
+    });
+});
+
+// Load Sales History
+async function loadSalesHistory() {
+    try {
+        salesHistory = await api("/api/sales");
+        renderSalesHistory();
+    } catch (error) {
+        $("salesHistoryTable").innerHTML =
+            `<tr><td colspan="5">${escapeHTML(error.message)}</td></tr>`;
+    }
+}
+
+// Render Sales History
+function renderSalesHistory() {
+    const search = $("invoiceSearch").value.trim().toLowerCase();
+
+    const filtered = salesHistory.filter(sale =>
+        sale.invoice_number.toLowerCase().includes(search)
+    );
+
+    if (!filtered.length) {
+        $("salesHistoryTable").innerHTML =
+            '<tr><td colspan="5">බිල්පත් හමු නොවීය.</td></tr>';
+        return;
+    }
+
+    $("salesHistoryTable").innerHTML = filtered.map(sale => `
+        <tr>
+            <td>${escapeHTML(sale.invoice_number)}</td>
+            <td>${escapeHTML(sale.created_at)}</td>
+            <td>${money(sale.total)}</td>
+            <td>${escapeHTML(sale.payment_method)}</td>
+            <td>
+                <button class="small-btn primary"
+                    data-reprint="${sale.id}">
+                    Reprint
+                </button>
+            </td>
+        </tr>
+    `).join("");
+}
+
+$("invoiceSearch").addEventListener("input", renderSalesHistory);
+// LOAD EXPENSES
+async function loadExpenses() {
+    try {
+        const expenses = await api("/api/expenses");
+        renderExpenses(expenses);
+    } catch (error) {
+        console.error(error);
+
+        document.getElementById("expensesTable").innerHTML = `
+            <tr>
+                <td colspan="4">වියදම් ලබාගැනීමට නොහැකි විය.</td>
+            </tr>
+        `;
+    }
+}
+
+
+// RENDER EXPENSES
+function renderExpenses(expenses) {
+    const table = document.getElementById("expensesTable");
+
+    if (expenses.length === 0) {
+        table.innerHTML = `
+            <tr>
+                <td colspan="4">තවම වියදම් එකතු කර නැත.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    table.innerHTML = expenses.map(expense => {
+        const date = new Date(
+            expense.created_at.replace(" ", "T") + "Z"
+        ).toLocaleString("si-LK");
+
+        return `
+            <tr>
+                <td>${escapeHTML(expense.description)}</td>
+                <td>${money(expense.amount)}</td>
+                <td>${date}</td>
+                <td>
+                    <button class="btn" data-delete-expense="${expense.id}">
+                        මකන්න
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join("");
+}
+// ADD EXPENSE
+document.getElementById("expenseForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const description = document.getElementById("expenseDescription").value;
+    const amount = document.getElementById("expenseAmount").value;
+
+    try {
+        await api("/api/expenses", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                description,
+                amount
+            })
+        });
+
+        document.getElementById("expenseForm").reset();
+
+        await loadExpenses();
+        await updateDashboard();
+
+        alert("වියදම සාර්ථකව එකතු කළා.");
+
+    } catch (error) {
+        alert(error.message);
+    }
+});
+// DELETE EXPENSE
+document.getElementById("expensesTable").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-delete-expense]");
+
+    if (!button) return;
+
+    const id = button.dataset.deleteExpense;
+
+    if (!confirm("මෙම වියදම මකා දැමීමට අවශ්‍යද?")) {
+        return;
+    }
+
+    try {
+        await api(`/api/expenses/${id}`, {
+            method: "DELETE"
+        });
+
+        await loadExpenses();
+        await updateDashboard();
+
+        alert("වියදම මකා දැමුවා.");
+
+    } catch (error) {
+        alert(error.message);
+    }
+});
+
+// Reprint Previous Bill
+async function reprintSale(id) {
+    try {
+        const sale = await api(`/api/sales/${id}`);
+
+        const receiptSale = {
+            invoiceNumber: sale.invoice_number,
+            subtotal: sale.subtotal,
+            discount: sale.discount,
+            total: sale.total,
+            paid: sale.paid_amount,
+            change: sale.change_amount,
+            createdAt: sale.created_at
+        };
+
+        const items = sale.items.map(item => ({
+            name: item.product_name,
+            price: item.unit_price,
+            quantity: item.quantity
+        }));
+
+        printReceipt(receiptSale, items, true);
+
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+$("salesHistoryTable").addEventListener("click", event => {
+    const button = event.target.closest("[data-reprint]");
+    if (!button) return;
+
+    reprintSale(Number(button.dataset.reprint));
+});
+
+// Load products
+async function loadProducts() {
+    products = await api("/api/products");
+    renderProducts();
+    updateDashboard();
+}
+
+// Dashboard
+async function updateDashboard() {
+    try {
+        const data = await api("/api/dashboard");
+        $("totalProducts").textContent = data.totalProducts;
+        $("lowStockCount").textContent = data.lowStock;
+        $("todaySales").textContent = money(data.todaySales);
+        $("todayProfit").textContent = money(data.todayProfit);
+        $("todayTransactions").textContent = data.todayTransactions;
+    } catch (error) { console.error(error); }
+}
+
+
+async function updateReports(startDate, endDate) {
+    try {
+        const params = new URLSearchParams({
+            startDate,
+            endDate
+        });
+
+        const data = await api(`/api/reports?${params}`);
+
+        $("reportSales").textContent = money(data.totalSales);
+        $("reportProfit").textContent = money(data.netProfit);
+        $("reportExpenses").textContent = money(data.totalExpenses);
+        $("reportTransactions").textContent = data.totalTransactions;
+
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+
+function getReportDateRange(period) {
+    const today = new Date();
+    const date = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate()
+    );
+
+    const format = d => {
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+
+        return `${year}-${month}-${day}`;
+    };
+
+    let start, end;
+
+    if (period === "today") {
+        start = end = date;
+    } else if (period === "yesterday") {
+        start = end = new Date(date);
+        start.setDate(start.getDate() - 1);
+        end = new Date(start);
+    } else if (period === "thisWeek") {
+        start = new Date(date);
+        const day = (start.getDay() + 6) % 7;
+        start.setDate(start.getDate() - day);
+        end = date;
+    } else if (period === "thisMonth") {
+        start = new Date(date.getFullYear(), date.getMonth(), 1);
+        end = date;
+    } else if (period === "lastMonth") {
+        start = new Date(date.getFullYear(), date.getMonth() - 1, 1);
+        end = new Date(date.getFullYear(), date.getMonth(), 0);
+    }
+
+    return {
+        startDate: format(start),
+        endDate: format(end)
+    };
+}
+
+
+$("reportPeriod").addEventListener("change", async () => {
+    const period = $("reportPeriod").value;
+    const customRange = $("customDateRange");
+
+    if (period === "custom") {
+        customRange.style.display = "block";
+        return;
+    }
+
+    customRange.style.display = "none";
+
+    const range = getReportDateRange(period);
+
+    await updateReports(range.startDate, range.endDate);
+});
+
+$("applyReportDates").addEventListener("click", async () => {
+    const startDate = $("reportStartDate").value;
+    const endDate = $("reportEndDate").value;
+
+    if (!startDate || !endDate) {
+        alert("දිනයන් දෙකම තෝරන්න.");
+        return;
+    }
+
+    if (startDate > endDate) {
+        alert("ආරම්භක දිනය අවසන් දිනයට පෙර විය යුතුයි.");
+        return;
+    }
+
+    await updateReports(startDate, endDate);
+});
+let shopSettings = {
+    shopName: "හංසනී ස්ටෝර්ස්",
+    shopAddress: "තුඹකරවිලගම, දඹුල්ල",
+    shopPhone: "0751150234"
+};
+async function loadSettings() {
+    try {
+        const data = await api("/api/settings");
+shopSettings = {
+    shopName: data.shopName || "හංසනී ස්ටෝර්ස්",
+    shopAddress: data.shopAddress || "තුඹකරවිලගම, දඹුල්ල",
+    shopPhone: data.shopPhone || "0751150234"
+};
+        $("shopName").value = shopSettings.shopName;
+$("shopAddress").value = shopSettings.shopAddress;
+$("shopPhone").value = shopSettings.shopPhone;
+
+    } catch (error) {
+        console.error(error);
+        alert("Settings ලබාගැනීමට නොහැකි විය.");
+    }
+}
+
+
+$("settingsForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    try {
+        await api("/api/settings", {
+            method: "PUT",
+            body: JSON.stringify({
+                shopName: $("shopName").value,
+                shopAddress: $("shopAddress").value,
+                shopPhone: $("shopPhone").value
+            })
+        });
+        await loadSettings();
+
+        alert("Settings සාර්ථකව Save කරන ලදී!");
+
+    } catch (error) {
+        console.error(error);
+        alert("Settings Save කිරීමට නොහැකි විය.");
+    }
+});
+
+// Product list
+function renderProducts() {
+    const search = $("searchInput").value.toLowerCase().trim();
+    const filtered = products.filter(product =>
+        product.name.toLowerCase().includes(search) ||
+        String(product.barcode || "").toLowerCase().includes(search)
+    );
+    if (!filtered.length) {
+        $("productTable").innerHTML = '<tr><td colspan="7">භාණ්ඩ හමු නොවීය.</td></tr>';
+        return;
+    }
+    $("productTable").innerHTML = filtered.map(product => {
+        const low = Number(product.stock) <= Number(product.low_stock_limit);
+        return `
+            <tr>
+                <td>${product.id}</td>
+                <td>${escapeHTML(product.name)}</td>
+                <td>${escapeHTML(product.barcode || "-")}</td>
+                <td>${money(product.cost_price)}</td>
+                <td>${money(product.selling_price)}</td>
+                <td class="${low ? "low-stock" : ""}">${product.stock}${low ? " (තොග අඩුයි)" : ""}</td>
+                <td>
+                    <button class="small-btn primary" data-action="edit" data-id="${product.id}">සංස්කරණය</button>
+                    <button class="small-btn success" data-action="stock" data-id="${product.id}">තොගය</button>
+                    <button class="small-btn danger" data-action="delete" data-id="${product.id}">මකන්න</button>
+                </td>
+            </tr>`;
+    }).join("");
+}
+
+// Product form
+$("productForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const data = {
+        name: $("name").value.trim(),
+        barcode: $("barcode").value.trim(),
+        cost_price: $("cost_price").value,
+        selling_price: $("selling_price").value,
+        stock: $("stock").value,
+        low_stock_limit: $("low_stock_limit").value
+    };
+    try {
+        if (editingProductId) {
+            await api(`/api/products/${editingProductId}`, { method: "PUT", body: JSON.stringify(data) });
+        } else {
+            await api("/api/products", { method: "POST", body: JSON.stringify(data) });
+        }
+        resetForm();
+        $("formMessage").textContent = "භාණ්ඩය සාර්ථකව සුරැකුණා.";
+        $("formMessage").className = "message ok";
+        await loadProducts();
+    } catch (error) {
+        $("formMessage").textContent = error.message;
+        $("formMessage").className = "message error";
+    }
+});
+
+$("productTable").addEventListener("click", async event => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+    const product = products.find(p => p.id === Number(button.dataset.id));
+    if (!product) return;
+    if (button.dataset.action === "edit") startEdit(product);
+    if (button.dataset.action === "stock") await updateStock(product);
+    if (button.dataset.action === "delete") await deleteProduct(product);
+});
+
+function startEdit(product) {
+    editingProductId = product.id;
+    $("name").value = product.name;
+    $("barcode").value = product.barcode || "";
+    $("cost_price").value = product.cost_price;
+    $("selling_price").value = product.selling_price;
+    $("stock").value = product.stock;
+    $("stock").disabled = true;
+    $("low_stock_limit").value = product.low_stock_limit;
+    $("formTitle").textContent = "භාණ්ඩය සංස්කරණය කරන්න";
+    $("saveBtn").textContent = "යාවත්කාලීන කරන්න";
+    $("cancelEditBtn").hidden = false;
+    document.querySelector('[data-page="products"]').click();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function resetForm() {
+    editingProductId = null;
+    $("productForm").reset();
+    $("stock").disabled = false;
+    $("cost_price").value = 0;
+    $("selling_price").value = 0;
+    $("stock").value = 0;
+    $("low_stock_limit").value = 5;
+    $("formTitle").textContent = "අලුත් භාණ්ඩයක් එක් කරන්න";
+    $("saveBtn").textContent = "භාණ්ඩය එක් කරන්න";
+    $("cancelEditBtn").hidden = true;
+}
+$("cancelEditBtn").addEventListener("click", resetForm);
+
+async function updateStock(product) {
+    const answer = prompt(`Product: ${product.name}\nCurrent stock: ${product.stock}\nEnter NEW stock quantity:`, product.stock);
+    if (answer === null) return;
+    const newStock = Number(answer);
+    if (!Number.isFinite(newStock) || newStock < 0) {
+        alert("නිවැරදි තොග ප්‍රමාණයක් ඇතුළත් කරන්න.");
+        return;
+    }
+    const note = prompt("තොගය වෙනස් කිරීමට හේතුව:", "තොග සංශෝධනය");
+    if (note === null) return;
+    try {
+        await api(`/api/products/${product.id}/stock`, {
+            method: "PATCH", body: JSON.stringify({ newStock, note })
+        });
+        await loadProducts();
+        alert("තොගය යාවත්කාලීන කළා.");
+    } catch (error) { alert(error.message); }
+}
+
+async function deleteProduct(product) {
+    if (!confirm(`Delete ${product.name}?`)) return;
+    try {
+        await api(`/api/products/${product.id}`, { method: "DELETE" });
+        await loadProducts();
+        alert("භාණ්ඩය මකා දැමුවා.");
+    } catch (error) { alert(error.message); }
+}
+$("searchInput").addEventListener("input", renderProducts);
+
+// -------------------------
+// SALES POS
+// -------------------------
+
+function addToCart(product) {
+    if (Number(product.stock) <= 0) {
+        alert("මෙම භාණ්ඩයේ තොග නැත.");
+        focusAndSelect($("scanInput"));
+        return;
+    }
+
+    const existing = cart.find(item => item.product_id === product.id);
+    if (existing) {
+        if (Number(existing.quantity) + 1 > Number(product.stock)) {
+            alert("ප්‍රමාණවත් තොග නැත.");
+            focusAndSelect($("scanInput"));
+            return;
+        }
+        existing.quantity = Number(existing.quantity) + 1;
+    } else {
+        cart.push({
+            product_id: product.id,
+            name: product.name,
+            price: Number(product.selling_price),
+            quantity: 1,
+            available: Number(product.stock)
+        });
+    }
+
+    renderCart();
+    $("scanInput").value = "";
+    $("productResults").innerHTML = '<div style="padding:12px;color:#64748b">බිල්පතට භාණ්ඩය එක් කළා.</div>';
+    // Newly added/incremented quantity is selected; typing replaces the displayed value.
+    focusQuantity(product.id);
+}
+
+function searchProducts(query) {
+    const value = query.toLowerCase().trim();
+    if (!value) {
+        $("productResults").innerHTML = '<div style="padding:12px;color:#64748b">Barcode එක Scan කරන්න හෝ භාණ්ඩයක් සොයන්න.</div>';
+        return;
+    }
+    const matches = products.filter(product =>
+        product.name.toLowerCase().includes(value) ||
+        String(product.barcode || "").toLowerCase().includes(value)
+    );
+    if (!matches.length) {
+        $("productResults").innerHTML = '<div style="padding:12px">ගැළපෙන භාණ්ඩ හමු නොවීය.</div>';
+        return;
+    }
+    $("productResults").innerHTML = matches.map(product => `
+        <button class="result-item" data-product-id="${product.id}">
+            <strong>${escapeHTML(product.name)}</strong><br>
+            <small>${escapeHTML(product.barcode || "Barcode නැත")} | ${money(product.selling_price)} | තොගය: ${product.stock}</small>
+        </button>`).join("");
+}
+
+let barcodeDetectTimer = null;
+
+// Barcode එක සම්පූර්ණයෙන් ලැබුණු පසු කෙටි විරාමයකින් auto-add කරයි.
+// Scanner එකෙන් Enter එන එක අත්‍යවශ්‍ය නැහැ.
+$("scanInput").addEventListener("input", () => {
+    const value = $("scanInput").value.trim();
+    searchProducts(value);
+    clearTimeout(barcodeDetectTimer);
+    if (!value) return;
+
+    barcodeDetectTimer = setTimeout(() => {
+        const currentValue = $("scanInput").value.trim();
+        const exact = products.find(product => String(product.barcode || "") === currentValue);
+        if (exact && currentValue) addToCart(exact);
+    }, 120);
+});
+
+$("scanInput").addEventListener("keydown", event => {
+    if (event.key === "ArrowRight") {
+        if (!cart.length) return;
+        event.preventDefault();
+        clearTimeout(barcodeDetectTimer);
+        focusAndSelect($("discount"));
+        return;
+    }
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    clearTimeout(barcodeDetectTimer);
+    const value = $("scanInput").value.trim();
+    if (!value) return;
+
+    const exact = products.find(product => String(product.barcode || "") === value);
+    if (exact) { addToCart(exact); return; }
+
+    const matches = products.filter(product => product.name.toLowerCase().includes(value.toLowerCase()));
+    if (matches.length === 1) addToCart(matches[0]);
+    else if (matches.length > 1) searchProducts(value);
+    else {
+        alert("භාණ්ඩය හමු නොවීය.");
+        focusAndSelect($("scanInput"));
+    }
+});
+
+$("productResults").addEventListener("click", event => {
+    const button = event.target.closest("[data-product-id]");
+    if (!button) return;
+    const product = products.find(p => p.id === Number(button.dataset.productId));
+    if (product) addToCart(product);
+});
+
+function changeQuantity(id, amount) {
+    const item = cart.find(item => item.product_id === id);
+    if (!item) return;
+    const newQuantity = Number(item.quantity) + amount;
+    if (newQuantity <= 0) cart = cart.filter(item => item.product_id !== id);
+    else if (newQuantity > item.available) {
+        alert("ප්‍රමාණවත් තොග නැත.");
+        return;
+    } else item.quantity = newQuantity;
+    renderCart();
+}
+
+function removeCartItem(id) {
+    cart = cart.filter(item => item.product_id !== id);
+    renderCart();
+    focusAndSelect($("scanInput"));
+}
+
+function getTotals() {
+    const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const discount = Math.max(0, Number($("discount").value) || 0);
+    const total = Math.max(0, subtotal - discount);
+    const paid = Math.max(0, Number($("paidAmount").value) || 0);
+    return { subtotal, discount, total, paid, change: Math.max(0, paid - total) };
+}
+
+function renderCart() {
+    if (!cart.length) {
+        $("cartTable").innerHTML = '<tr><td colspan="5">භාණ්ඩ එකතු කර නැත.</td></tr>';
+    } else {
+        $("cartTable").innerHTML = cart.map(item => `
+            <tr>
+                <td>${escapeHTML(item.name)}</td>
+                <td>${money(item.price)}</td>
+                <td><input type="number" min="0.001" step="0.001" value="${item.quantity}"
+                    data-quantity="${item.product_id}" class="qty-input" aria-label="${escapeHTML(item.name)} ප්‍රමාණය"></td>
+                <td>${money(item.price * item.quantity)}</td>
+                <td><button class="small-btn danger" data-remove="${item.product_id}">X</button></td>
+            </tr>`).join("");
+    }
+    updateTotals();
+}
+
+$("cartTable").addEventListener("click", event => {
+    const removeButton = event.target.closest("[data-remove]");
+    if (removeButton) removeCartItem(Number(removeButton.dataset.remove));
+});
+
+function commitQuantityInput(input, moveToDiscount = false) {
+    const id = Number(input.dataset.quantity);
+    const item = cart.find(item => item.product_id === id);
+    if (!item) return false;
+
+    const quantity = Number(input.value);
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+        alert("නිවැරදි ප්‍රමාණයක් ඇතුළත් කරන්න.");
+        focusAndSelect(input);
+        return false;
+    }
+    if (quantity > item.available) {
+        alert("ප්‍රමාණවත් තොග නැත.");
+        focusAndSelect(input);
+        return false;
+    }
+
+    item.quantity = quantity;
+    renderCart();
+    // Quantity Enter කළාම checkout එකට නොව ඊළඟ barcode එකට ආපසු යයි.
+    if (moveToDiscount) focusAndSelect($("scanInput"));
+    return true;
+}
+
+$("cartTable").addEventListener("focusin", event => {
+    const input = event.target.closest("[data-quantity]");
+    if (input) requestAnimationFrame(() => input.select());
+});
+
+$("cartTable").addEventListener("keydown", event => {
+    const input = event.target.closest("[data-quantity]");
+    if (!input || event.key !== "Enter") return;
+    event.preventDefault();
+    commitQuantityInput(input, true);
+});
+
+$("cartTable").addEventListener("change", event => {
+    const input = event.target.closest("[data-quantity]");
+    if (!input) return;
+    commitQuantityInput(input, false);
+});
+
+function updateTotals() {
+    const totals = getTotals();
+    $("subtotal").textContent = money(totals.subtotal);
+    $("discountDisplay").textContent = money(totals.discount);
+    $("grandTotal").textContent = money(totals.total);
+    $("changeAmount").textContent = money(totals.change);
+}
+
+$("discount").addEventListener("input", updateTotals);
+$("paidAmount").addEventListener("input", updateTotals);
+
+// Every numeric entry is selected on focus so typing replaces the default/current value.
+document.addEventListener("focusin", event => {
+    const input = event.target;
+    if (input.matches('input[type="number"]')) {
+        requestAnimationFrame(() => input.select());
+    }
+});
+
+// Enter: Discount -> Payment Method -> Paid Amount -> Save and Preview.
+$("discount").addEventListener("keydown", event => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const totals = getTotals();
+    if (totals.discount > totals.subtotal) {
+        alert("වට්ටම උප එකතුවට වඩා වැඩි විය නොහැක.");
+        focusAndSelect($("discount"));
+        return;
+    }
+    $("paymentMethod").focus();
+});
+
+$("paymentMethod").addEventListener("keydown", event => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    focusAndSelect($("paidAmount"));
+});
+
+$("paidAmount").addEventListener("keydown", event => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    completeSale();
+});
+
+$("clearCart").addEventListener("click", () => {
+    if (!cart.length) return;
+    if (!confirm("මෙම බිල්පත හිස් කරන්නද?")) return;
+    cart = [];
+    $("discount").value = 0;
+    $("paidAmount").value = 0;
+    $("paymentMethod").value = "cash";
+    $("saleMessage").textContent = "";
+    renderCart();
+    focusAndSelect($("scanInput"));
+});
+
+// Complete sale
+async function completeSale() {
+    if (saleInProgress) return;
+    if (!cart.length) {
+        alert("කරුණාකර බිල්පතට භාණ්ඩ එක් කරන්න.");
+        focusAndSelect($("scanInput"));
+        return;
+    }
+
+    const totals = getTotals();
+    if (totals.discount > totals.subtotal) {
+        alert("වට්ටම උප එකතුවට වඩා වැඩි විය නොහැක.");
+        focusAndSelect($("discount"));
+        return;
+    }
+    if (totals.paid < totals.total) {
+        alert("ගෙවූ මුදල ප්‍රමාණවත් නැත.");
+        focusAndSelect($("paidAmount"));
+        return;
+    }
+
+    const soldItems = cart.map(item => ({ ...item }));
+    const saleData = {
+        items: soldItems.map(item => ({ product_id: item.product_id, quantity: item.quantity })),
+        discount: totals.discount,
+        payment_method: $("paymentMethod").value,
+        paid_amount: totals.paid
+    };
+
+    saleInProgress = true;
+    const button = $("completeSale");
+    button.disabled = true;
+    button.textContent = "සුරැකෙමින්...";
+
+    try {
+        const result = await api("/api/sales", {
+            method: "POST",
+            body: JSON.stringify(saleData)
+        });
+
+        // Save succeeded: clear the working cart, then show the saved receipt preview.
+        cart = [];
+        $("discount").value = 0;
+        $("paidAmount").value = 0;
+        $("paymentMethod").value = "cash";
+        $("saleMessage").textContent = `විකිණීම සුරැකුණා. බිල්පත් අංකය: ${result.invoiceNumber}`;
+        $("saleMessage").className = "message ok";
+        renderCart();
+
+        printReceipt(result, soldItems);
+        await loadProducts();
+    } catch (error) {
+        alert(error.message);
+        focusAndSelect($("paidAmount"));
+    } finally {
+        saleInProgress = false;
+        button.disabled = false;
+        button.textContent = "විකිණීම අවසන් කරන්න";
+    }
+}
+$("completeSale").addEventListener("click", completeSale);
+
+// Receipt preview: 80mm roll, 72mm content, automatic receipt height.
+function printReceipt(sale, soldItems, isReprint = false) {
+    const rows = soldItems.map(item => `
+        <tr>
+            <td>${escapeHTML(item.name)}</td>
+            <td>${item.quantity}</td>
+            <td>${money(item.price * item.quantity)}</td>
+        </tr>`).join("");
+
+    $("receiptPaper").innerHTML = `
+       <h2>${escapeHTML(shopSettings.shopName)}</h2>
+<p>${escapeHTML(shopSettings.shopAddress)}</p>
+<p>දුරකථන: ${escapeHTML(shopSettings.shopPhone)}</p>
+        ${isReprint ? '<h2 style="margin:10px 0;">*** REPRINT ***</h2>' : ''}
+        <hr>
+        <p>බිල්පත් අංකය: ${escapeHTML(sale.invoiceNumber)}</p>
+        <p>${sale.createdAt
+    ? new Date(sale.createdAt.replace(" ", "T") + "Z").toLocaleString("si-LK")
+    : new Date().toLocaleString("si-LK")}</p>
+        <hr>
+        <table>
+            <thead><tr><th>භාණ්ඩය</th><th>ප්‍රමාණය</th><th>මිල</th></tr></thead>
+            <tbody>${rows}</tbody>
+        </table>
+        <div class="receipt-line"><span>උප එකතුව</span><span>${money(sale.subtotal)}</span></div>
+        <div class="receipt-line"><span>වට්ටම</span><span>${money(sale.discount)}</span></div>
+        <div class="receipt-line receipt-total"><span>මුළු එකතුව</span><span>${money(sale.total)}</span></div>
+        <div class="receipt-line"><span>ගෙවූ මුදල</span><span>${money(sale.paid)}</span></div>
+        <div class="receipt-line"><span>ඉතිරි මුදල</span><span>${money(sale.change)}</span></div>
+        <hr>
+        <p class="receipt-center">ඔබගේ පැමිණීමට ස්තූතියි!</p>
+        <p class="receipt-center">නැවතත් එන්න.</p>`;
+
+    $("receiptModal").classList.add("open");
+    $("receiptModal").setAttribute("aria-hidden", "false");
+    printInProgress = false;
+    focusAndSelect($("printReceiptBtn"));
+}
+
+function closeReceiptPreview() {
+    $("receiptModal").classList.remove("open");
+    $("receiptModal").setAttribute("aria-hidden", "true");
+    printInProgress = false;
+    focusAndSelect($("scanInput"));
+}
+
+function startReceiptPrint() {
+    if (!$("receiptModal").classList.contains("open") || printInProgress) return;
+    printInProgress = true;
+    window.print();
+}
+
+$("printReceiptBtn").addEventListener("click", startReceiptPrint);
+$("closeReceiptBtn").addEventListener("click", closeReceiptPreview);
+
+// In preview: Enter prints once; Escape closes. Other Enter presses in the page are ignored.
+document.addEventListener("keydown", event => {
+    if (!$("receiptModal").classList.contains("open")) return;
+    if (event.key === "Enter") {
+        event.preventDefault();
+        event.stopPropagation();
+        startReceiptPrint();
+    } else if (event.key === "Escape") {
+        event.preventDefault();
+        closeReceiptPreview();
+    }
+});
+
+window.addEventListener("afterprint", () => {
+    if ($("receiptModal").classList.contains("open")) closeReceiptPreview();
+});
+
+// Initialize
+async function initializeApp() {
+    try {
+        await api("/api/status");
+        $("serverStatus").textContent = "● සේවාදායකය සම්බන්ධයි";
+        await loadSettings();
+await loadProducts();
+renderCart();
+    } catch (error) {
+        $("serverStatus").textContent = "● සේවාදායකය විසන්ධියි";
+        $("serverStatus").style.color = "#dc2626";
+        alert("POS සේවාදායකයට සම්බන්ධ විය නොහැක.");
+    }
+}
+initializeApp();
+</script>
+</body>
+</html>
