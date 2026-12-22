@@ -1,17 +1,21 @@
 
 import express from "express";
 import path from "node:path";
-import session from "express-session";
 import { fileURLToPath } from "node:url";
 import db from "./database.js";
 
 const app = express();
-const PORT = 3000;
+
+// Hosting port or local development port
+const PORT = process.env.PORT || 3000;
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+// Middleware
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
+// Helpers
 function validNumber(value) {
     return value !== "" &&
         value !== null &&
@@ -21,33 +25,54 @@ function validNumber(value) {
 }
 
 function validateProduct(data) {
-    if (!data.name || typeof data.name !== "string" || !data.name.trim()) {
+    if (
+        !data.name ||
+        typeof data.name !== "string" ||
+        !data.name.trim()
+    ) {
         return "Product name is required.";
     }
 
-    for (const field of ["cost_price", "selling_price", "stock", "low_stock_limit"]) {
-        if (!validNumber(data[field])) return `Invalid ${field}.`;
+    for (const field of [
+        "cost_price",
+        "selling_price",
+        "stock",
+        "low_stock_limit"
+    ]) {
+        if (!validNumber(data[field])) {
+            return `Invalid ${field}.`;
+        }
     }
-
 
     return null;
 }
 
 function getProduct(id) {
-    return db.prepare("SELECT * FROM products WHERE id = ?").get(id);
+    return db.prepare(
+        "SELECT * FROM products WHERE id = ?"
+    ).get(id);
 }
 
 // Server status
 app.get("/api/status", (req, res) => {
-    res.json({ success: true, message: "Hansani Stores POS is running" });
+    res.json({
+        success: true,
+        message: "Hansani Stores POS is running"
+    });
 });
 
 // Dashboard summary
 app.get("/api/dashboard", (req, res) => {
     try {
         const products = db.prepare(`
-            SELECT COUNT(*) AS total,
-                   SUM(CASE WHEN stock <= low_stock_limit THEN 1 ELSE 0 END) AS low_stock
+            SELECT
+                COUNT(*) AS total,
+                SUM(
+                    CASE
+                        WHEN stock <= low_stock_limit THEN 1
+                        ELSE 0
+                    END
+                ) AS low_stock
             FROM products
         `).get();
 
@@ -56,22 +81,34 @@ app.get("/api/dashboard", (req, res) => {
                 COALESCE(SUM(total), 0) AS today_sales,
                 COUNT(*) AS today_transactions
             FROM sales
-            WHERE date(created_at, 'localtime') = date('now', 'localtime')
+            WHERE date(created_at, 'localtime') =
+                  date('now', 'localtime')
         `).get();
 
         const profit = db.prepare(`
-            SELECT COALESCE(SUM((si.unit_price - si.unit_cost) * si.quantity), 0) AS today_profit
+            SELECT
+                COALESCE(
+                    SUM(
+                        (si.unit_price - si.unit_cost) * si.quantity
+                    ),
+                    0
+                ) AS today_profit
             FROM sale_items si
             JOIN sales s ON s.id = si.sale_id
-            WHERE date(s.created_at, 'localtime') = date('now', 'localtime')
+            WHERE date(s.created_at, 'localtime') =
+                  date('now', 'localtime')
         `).get();
-const expenses = db.prepare(`
-    SELECT COALESCE(SUM(amount), 0) AS today_expenses
-    FROM expenses
-    WHERE date(created_at, 'localtime') = date('now', 'localtime')
-`).get();
 
-const netProfit = profit.today_profit - expenses.today_expenses;
+        const expenses = db.prepare(`
+            SELECT
+                COALESCE(SUM(amount), 0) AS today_expenses
+            FROM expenses
+            WHERE date(created_at, 'localtime') =
+                  date('now', 'localtime')
+        `).get();
+
+        const netProfit =
+            profit.today_profit - expenses.today_expenses;
 
         res.json({
             totalProducts: products.total || 0,
@@ -80,15 +117,16 @@ const netProfit = profit.today_profit - expenses.today_expenses;
             todayTransactions: sales.today_transactions || 0,
             todayProfit: netProfit || 0
         });
+
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Dashboard load failed." });
+        console.error("Dashboard Error:", error);
+        res.status(500).json({
+            error: "Dashboard load failed."
+        });
     }
 });
 
-
 // Reports API
-
 app.get("/api/reports", (req, res) => {
     try {
         const { startDate, endDate } = req.query;
@@ -124,9 +162,13 @@ app.get("/api/reports", (req, res) => {
         `).get(startDate, endDate);
 
         const profit = db.prepare(`
-            SELECT COALESCE(
-                SUM((si.unit_price - si.unit_cost) * si.quantity), 0
-            ) AS gross_profit
+            SELECT
+                COALESCE(
+                    SUM(
+                        (si.unit_price - si.unit_cost) * si.quantity
+                    ),
+                    0
+                ) AS gross_profit
             FROM sale_items si
             JOIN sales s ON s.id = si.sale_id
             WHERE date(s.created_at, 'localtime')
@@ -134,7 +176,8 @@ app.get("/api/reports", (req, res) => {
         `).get(startDate, endDate);
 
         const expenses = db.prepare(`
-            SELECT COALESCE(SUM(amount), 0) AS total_expenses
+            SELECT
+                COALESCE(SUM(amount), 0) AS total_expenses
             FROM expenses
             WHERE date(created_at, 'localtime')
                 BETWEEN ? AND ?
@@ -144,17 +187,17 @@ app.get("/api/reports", (req, res) => {
             totalSales: sales.total_sales,
             totalTransactions: sales.total_transactions,
             totalExpenses: expenses.total_expenses,
-            netProfit: profit.gross_profit - expenses.total_expenses
+            netProfit:
+                profit.gross_profit - expenses.total_expenses
         });
 
     } catch (error) {
-        console.error(error);
+        console.error("Reports Error:", error);
         res.status(500).json({
             error: "Reports load failed."
         });
     }
 });
-
 
 // GET SALES HISTORY
 app.get("/api/sales", (req, res) => {
@@ -183,7 +226,6 @@ app.get("/api/sales", (req, res) => {
         });
     }
 });
-
 
 // GET SINGLE SALE DETAILS
 app.get("/api/sales/:id", (req, res) => {
@@ -223,7 +265,11 @@ app.get("/api/sales/:id", (req, res) => {
 app.get("/api/expenses", (req, res) => {
     try {
         const expenses = db.prepare(`
-            SELECT id, description, amount, created_at
+            SELECT
+                id,
+                description,
+                amount,
+                created_at
             FROM expenses
             ORDER BY id DESC
         `).all();
@@ -315,8 +361,7 @@ app.delete("/api/expenses/:id", (req, res) => {
     }
 });
 
-
-// Get Settings
+// GET SETTINGS
 app.get("/api/settings", (req, res) => {
     try {
         const rows = db.prepare(`
@@ -331,83 +376,123 @@ app.get("/api/settings", (req, res) => {
 
         res.json({
             shopName: settings.shopName || "හංසනී ස්ටෝර්ස්",
-shopAddress: settings.shopAddress || "තුඹකරවිලගම, දඹුල්ල",
-shopPhone: settings.shopPhone || "0751150234"
+            shopAddress: settings.shopAddress || "තුඹකරවිලගම, දඹුල්ල",
+            shopPhone: settings.shopPhone || "0751150234"
         });
 
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Settings load failed." });
+        console.error("Settings Error:", error);
+        res.status(500).json({
+            error: "Settings load failed."
+        });
     }
 });
 
-
-// Save Settings
+// SAVE SETTINGS
 app.put("/api/settings", (req, res) => {
     try {
-        const { shopName, shopAddress, shopPhone } = req.body;
+        const {
+            shopName,
+            shopAddress,
+            shopPhone
+        } = req.body;
 
         if (
-    typeof shopName !== "string" ||
-    typeof shopAddress !== "string" ||
-    typeof shopPhone !== "string"
-) {
-    return res.status(400).json({
-        error: "Invalid settings."
-    });
-}
+            typeof shopName !== "string" ||
+            typeof shopAddress !== "string" ||
+            typeof shopPhone !== "string"
+        ) {
+            return res.status(400).json({
+                error: "Invalid settings."
+            });
+        }
 
         const save = db.prepare(`
             INSERT INTO settings (key, value)
             VALUES (?, ?)
-            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+            ON CONFLICT(key)
+            DO UPDATE SET value = excluded.value
         `);
 
         const transaction = db.transaction(() => {
-            save.run("shopName", shopName.trim() || "හංසනී ස්ටෝර්ස්");
-save.run("shopAddress", shopAddress.trim() || "තුඹකරවිලගම, දඹුල්ල");
-save.run("shopPhone", shopPhone.trim() || "0751150234");
+            save.run(
+                "shopName",
+                shopName.trim() || "හංසනී ස්ටෝර්ස්"
+            );
+
+            save.run(
+                "shopAddress",
+                shopAddress.trim() || "තුඹකරවිලගම, දඹුල්ල"
+            );
+
+            save.run(
+                "shopPhone",
+                shopPhone.trim() || "0751150234"
+            );
         });
 
         transaction();
 
-        res.json({ success: true });
+        res.json({
+            success: true
+        });
 
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Settings save failed." });
+        console.error("Save Settings Error:", error);
+        res.status(500).json({
+            error: "Settings save failed."
+        });
     }
 });
 
-// Get products
+// GET PRODUCTS
 app.get("/api/products", (req, res) => {
     try {
         const products = db.prepare(`
-            SELECT * FROM products ORDER BY name COLLATE NOCASE
+            SELECT *
+            FROM products
+            ORDER BY name COLLATE NOCASE
         `).all();
 
         res.json(products);
+
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Products load failed." });
+        console.error("Products Error:", error);
+        res.status(500).json({
+            error: "Products load failed."
+        });
     }
 });
 
-// Add product
+// ADD PRODUCT
 app.post("/api/products", (req, res) => {
     try {
         const error = validateProduct(req.body);
-        if (error) return res.status(400).json({ error });
+
+        if (error) {
+            return res.status(400).json({ error });
+        }
 
         const {
-            barcode, name, cost_price,
-            selling_price, stock, low_stock_limit
+            barcode,
+            name,
+            cost_price,
+            selling_price,
+            stock,
+            low_stock_limit
         } = req.body;
 
         const addProduct = db.transaction(() => {
             const result = db.prepare(`
                 INSERT INTO products
-                (barcode, name, cost_price, selling_price, stock, low_stock_limit)
+                (
+                    barcode,
+                    name,
+                    cost_price,
+                    selling_price,
+                    stock,
+                    low_stock_limit
+                )
                 VALUES (?, ?, ?, ?, ?, ?)
             `).run(
                 barcode?.trim() || null,
@@ -421,9 +506,17 @@ app.post("/api/products", (req, res) => {
             if (Number(stock) > 0) {
                 db.prepare(`
                     INSERT INTO stock_movements
-                    (product_id, quantity, movement_type, note)
+                    (
+                        product_id,
+                        quantity,
+                        movement_type,
+                        note
+                    )
                     VALUES (?, ?, 'opening', 'Opening stock')
-                `).run(result.lastInsertRowid, Number(stock));
+                `).run(
+                    result.lastInsertRowid,
+                    Number(stock)
+                );
             }
 
             return result.lastInsertRowid;
@@ -436,30 +529,46 @@ app.post("/api/products", (req, res) => {
             message: "Product added.",
             productId
         });
+
     } catch (error) {
-        console.error(error);
+        console.error("Add Product Error:", error);
 
         if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
-            return res.status(409).json({ error: "This barcode already exists." });
+            return res.status(409).json({
+                error: "This barcode already exists."
+            });
         }
 
-        res.status(500).json({ error: "Product could not be added." });
+        res.status(500).json({
+            error: "Product could not be added."
+        });
     }
 });
 
-// Edit product
+// EDIT PRODUCT
 app.put("/api/products/:id", (req, res) => {
     try {
         const id = Number(req.params.id);
+
         if (!Number.isInteger(id) || id <= 0) {
-            return res.status(400).json({ error: "Invalid product ID." });
+            return res.status(400).json({
+                error: "Invalid product ID."
+            });
         }
 
         const product = getProduct(id);
-        if (!product) return res.status(404).json({ error: "Product not found." });
+
+        if (!product) {
+            return res.status(404).json({
+                error: "Product not found."
+            });
+        }
 
         const error = validateProduct(req.body);
-        if (error) return res.status(400).json({ error });
+
+        if (error) {
+            return res.status(400).json({ error });
+        }
 
         if (Number(req.body.stock) !== product.stock) {
             return res.status(400).json({
@@ -469,8 +578,12 @@ app.put("/api/products/:id", (req, res) => {
 
         db.prepare(`
             UPDATE products
-            SET barcode = ?, name = ?, cost_price = ?,
-                selling_price = ?, low_stock_limit = ?
+            SET
+                barcode = ?,
+                name = ?,
+                cost_price = ?,
+                selling_price = ?,
+                low_stock_limit = ?
             WHERE id = ?
         `).run(
             req.body.barcode?.trim() || null,
@@ -481,45 +594,70 @@ app.put("/api/products/:id", (req, res) => {
             id
         );
 
-        res.json({ success: true, message: "Product updated." });
+        res.json({
+            success: true,
+            message: "Product updated."
+        });
+
     } catch (error) {
-        console.error(error);
+        console.error("Edit Product Error:", error);
 
         if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
-            return res.status(409).json({ error: "This barcode already exists." });
+            return res.status(409).json({
+                error: "This barcode already exists."
+            });
         }
 
-        res.status(500).json({ error: "Product update failed." });
+        res.status(500).json({
+            error: "Product update failed."
+        });
     }
 });
 
-// Update stock
+// UPDATE STOCK
 app.patch("/api/products/:id/stock", (req, res) => {
     try {
         const id = Number(req.params.id);
         const { newStock, note } = req.body;
 
         if (!Number.isInteger(id) || id <= 0) {
-            return res.status(400).json({ error: "Invalid product ID." });
+            return res.status(400).json({
+                error: "Invalid product ID."
+            });
         }
 
         if (!validNumber(newStock)) {
-    return res.status(400).json({ error: "Enter a valid stock quantity." });
-}
+            return res.status(400).json({
+                error: "Enter a valid stock quantity."
+            });
+        }
 
         const product = getProduct(id);
-        if (!product) return res.status(404).json({ error: "Product not found." });
+
+        if (!product) {
+            return res.status(404).json({
+                error: "Product not found."
+            });
+        }
 
         const difference = Number(newStock) - product.stock;
 
         const updateStock = db.transaction(() => {
-            db.prepare("UPDATE products SET stock = ? WHERE id = ?")
-                .run(Number(newStock), id);
+            db.prepare(`
+                UPDATE products
+                SET stock = ?
+                WHERE id = ?
+            `).run(Number(newStock), id);
 
             if (difference !== 0) {
                 db.prepare(`
                     INSERT INTO stock_movements
-                    (product_id, quantity, movement_type, note)
+                    (
+                        product_id,
+                        quantity,
+                        movement_type,
+                        note
+                    )
                     VALUES (?, ?, 'adjustment', ?)
                 `).run(
                     id,
@@ -533,32 +671,47 @@ app.patch("/api/products/:id/stock", (req, res) => {
 
         updateStock();
 
-        res.json({ success: true, stock: Number(newStock) });
+        res.json({
+            success: true,
+            stock: Number(newStock)
+        });
+
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Stock update failed." });
+        console.error("Stock Update Error:", error);
+        res.status(500).json({
+            error: "Stock update failed."
+        });
     }
 });
 
-// Delete product only if it has no history
+// DELETE PRODUCT ONLY IF IT HAS NO HISTORY
 app.delete("/api/products/:id", (req, res) => {
     try {
         const id = Number(req.params.id);
+
         if (!Number.isInteger(id) || id <= 0) {
-            return res.status(400).json({ error: "Invalid product ID." });
+            return res.status(400).json({
+                error: "Invalid product ID."
+            });
         }
 
         if (!getProduct(id)) {
-            return res.status(404).json({ error: "Product not found." });
+            return res.status(404).json({
+                error: "Product not found."
+            });
         }
 
-        const sold = db.prepare(
-            "SELECT COUNT(*) AS count FROM sale_items WHERE product_id = ?"
-        ).get(id).count;
+        const sold = db.prepare(`
+            SELECT COUNT(*) AS count
+            FROM sale_items
+            WHERE product_id = ?
+        `).get(id).count;
 
-        const movements = db.prepare(
-            "SELECT COUNT(*) AS count FROM stock_movements WHERE product_id = ?"
-        ).get(id).count;
+        const movements = db.prepare(`
+            SELECT COUNT(*) AS count
+            FROM stock_movements
+            WHERE product_id = ?
+        `).get(id).count;
 
         if (sold || movements) {
             return res.status(409).json({
@@ -566,29 +719,52 @@ app.delete("/api/products/:id", (req, res) => {
             });
         }
 
-        db.prepare("DELETE FROM products WHERE id = ?").run(id);
-        res.json({ success: true });
+        db.prepare(`
+            DELETE FROM products
+            WHERE id = ?
+        `).run(id);
+
+        res.json({
+            success: true
+        });
+
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Product deletion failed." });
+        console.error("Delete Product Error:", error);
+        res.status(500).json({
+            error: "Product deletion failed."
+        });
     }
 });
 
-// Create a sale
+// CREATE A SALE
 app.post("/api/sales", (req, res) => {
     try {
-        const { items, discount, payment_method, paid_amount } = req.body;
+        const {
+            items,
+            discount,
+            payment_method,
+            paid_amount
+        } = req.body;
 
         if (!Array.isArray(items) || items.length === 0) {
-            return res.status(400).json({ error: "Bill is empty." });
+            return res.status(400).json({
+                error: "Bill is empty."
+            });
         }
 
-        if (!validNumber(discount) || !validNumber(paid_amount)) {
-            return res.status(400).json({ error: "Invalid payment or discount." });
+        if (
+            !validNumber(discount) ||
+            !validNumber(paid_amount)
+        ) {
+            return res.status(400).json({
+                error: "Invalid payment or discount."
+            });
         }
 
         if (!["cash", "card", "other"].includes(payment_method)) {
-            return res.status(400).json({ error: "Invalid payment method." });
+            return res.status(400).json({
+                error: "Invalid payment method."
+            });
         }
 
         const saleItems = [];
@@ -599,15 +775,23 @@ app.post("/api/sales", (req, res) => {
             const id = Number(item.product_id);
             const quantity = Number(item.quantity);
 
-            if (!Number.isInteger(id) || id <= 0 ||
-    !Number.isFinite(quantity) || quantity <= 0) {
-    return res.status(400).json({ error: "Invalid product or quantity." });
-}
+            if (
+                !Number.isInteger(id) ||
+                id <= 0 ||
+                !Number.isFinite(quantity) ||
+                quantity <= 0
+            ) {
+                return res.status(400).json({
+                    error: "Invalid product or quantity."
+                });
+            }
 
             const product = getProduct(id);
 
             if (!product) {
-                return res.status(404).json({ error: "A product in this bill was not found." });
+                return res.status(404).json({
+                    error: "A product in this bill was not found."
+                });
             }
 
             if (product.stock < quantity) {
@@ -627,27 +811,48 @@ app.post("/api/sales", (req, res) => {
         }
 
         const discountValue = Number(discount);
-        const total = Math.round((subtotal - discountValue) * 100) / 100;
+
+        const total = Math.round(
+            (subtotal - discountValue) * 100
+        ) / 100;
+
         const paid = Number(paid_amount);
 
         if (discountValue > subtotal) {
-            return res.status(400).json({ error: "Discount cannot exceed subtotal." });
+            return res.status(400).json({
+                error: "Discount cannot exceed subtotal."
+            });
         }
 
         if (paid < total) {
-            return res.status(400).json({ error: "Paid amount is not enough." });
+            return res.status(400).json({
+                error: "Paid amount is not enough."
+            });
         }
 
-        const change = Math.round((paid - total) * 100) / 100;
+        const change = Math.round(
+            (paid - total) * 100
+        ) / 100;
+
         const invoiceNumber =
-            "HS-" + Date.now() + "-" + Math.floor(Math.random() * 1000);
+            "HS-" +
+            Date.now() +
+            "-" +
+            Math.floor(Math.random() * 1000);
 
         // Save sale, items and stock changes as one transaction.
         const saveSale = db.transaction(() => {
             const saleResult = db.prepare(`
                 INSERT INTO sales
-                (invoice_number, subtotal, discount, total,
-                 payment_method, paid_amount, change_amount)
+                (
+                    invoice_number,
+                    subtotal,
+                    discount,
+                    total,
+                    payment_method,
+                    paid_amount,
+                    change_amount
+                )
                 VALUES (?, ?, ?, ?, ?, ?, ?)
             `).run(
                 invoiceNumber,
@@ -663,18 +868,32 @@ app.post("/api/sales", (req, res) => {
 
             const insertItem = db.prepare(`
                 INSERT INTO sale_items
-                (sale_id, product_id, product_name, quantity,
-                 unit_cost, unit_price, total)
+                (
+                    sale_id,
+                    product_id,
+                    product_name,
+                    quantity,
+                    unit_cost,
+                    unit_price,
+                    total
+                )
                 VALUES (?, ?, ?, ?, ?, ?, ?)
             `);
 
             const updateStock = db.prepare(`
-                UPDATE products SET stock = stock - ? WHERE id = ?
+                UPDATE products
+                SET stock = stock - ?
+                WHERE id = ?
             `);
 
             const insertMovement = db.prepare(`
                 INSERT INTO stock_movements
-                (product_id, quantity, movement_type, note)
+                (
+                    product_id,
+                    quantity,
+                    movement_type,
+                    note
+                )
                 VALUES (?, ?, 'sale', ?)
             `);
 
@@ -689,7 +908,10 @@ app.post("/api/sales", (req, res) => {
                     item.lineTotal
                 );
 
-                updateStock.run(item.quantity, item.product.id);
+                updateStock.run(
+                    item.quantity,
+                    item.product.id
+                );
 
                 insertMovement.run(
                     item.product.id,
@@ -715,15 +937,17 @@ app.post("/api/sales", (req, res) => {
         });
 
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Sale could not be saved." });
+        console.error("Create Sale Error:", error);
+        res.status(500).json({
+            error: "Sale could not be saved."
+        });
     }
 });
 
-// Start server
-app.listen(PORT, "127.0.0.1", () => {
+// START SERVER
+app.listen(PORT, "0.0.0.0", () => {
     console.log("--------------------------------");
     console.log("Hansani Stores POS");
-    console.log(`http://localhost:${PORT}`);
+    console.log(`Server running on port ${PORT}`);
     console.log("--------------------------------");
 });
